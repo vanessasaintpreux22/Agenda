@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mon Agenda</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Agenda"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#7a1f3d">
+<style>
+:root{--bg:#f6efe6;--card:#fffaf5;--rose:#ecd0cf;--bd:#7a1f3d;--tx:#3b2a2a;--mu:#8a7773;--ln:#eadfd3}
+:root.dk{--bg:#1e1719;--card:#2b2124;--rose:#5a3a40;--bd:#d98aa3;--tx:#f3e8e8;--mu:#b9a5a8;--ln:#3a2d31}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,"SF Pro Text",Helvetica,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+main{max-width:600px;margin:auto;padding:14px}
+h1{font:600 26px Georgia,serif;margin:4px 0 2px;color:var(--bd)}h2{font:600 18px Georgia,serif;margin:18px 0 8px;color:var(--bd)}
+.card{background:var(--card);border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 2px 10px #7a1f3d14}
+small,.mu{color:var(--mu)}.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}
+.tk{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln)}.tk:last-child{border:0}
+.tk>div{flex:1;min-width:0}.tk.done b{text-decoration:line-through;color:var(--mu)}.tk.canceled{opacity:.45}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--bd)}
+.pr{font-size:11px;padding:2px 8px;border-radius:9px;background:var(--rose);color:var(--bd)}.pr.urgente{background:var(--bd);color:#fff}
+.bar{height:10px;background:var(--rose);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--bd);border-radius:6px;transition:width .4s}
+.ring{width:110px;height:110px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+.btn{background:var(--bd);color:#fff;border:0;border-radius:12px;padding:10px 16px}.btn.g{background:var(--rose);color:var(--bd)}
+.ib{background:var(--rose);color:var(--bd);border:0;border-radius:50%;width:34px;height:34px;font-size:20px}
+input:not([type=checkbox]):not([type=range]),select,textarea{width:100%;padding:10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);margin:4px 0 10px}
+label{font-size:13px;color:var(--mu)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:0;border:0;font-size:11px;color:var(--mu)}nav button span{display:block;font-size:22px}nav .on{color:var(--bd);font-weight:600}
+.ov{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:9}.ov[hidden]{display:none}
+.sh{background:var(--card);width:100%;max-width:600px;margin:auto;border-radius:22px 22px 0 0;padding:16px;max-height:90vh;overflow:auto}
+.dots{display:flex;gap:6px}.dots button{width:28px;height:28px;border-radius:50%;border:1px solid var(--bd);background:0;font-size:11px;color:var(--mu)}.dots .y{background:var(--bd);color:#fff}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--bd);color:#fff;padding:10px 18px;border-radius:20px;z-index:20;display:none;max-width:90%;text-align:center}
+</style></head><body><main id="app"></main><div id="m" class="ov" hidden></div><div id="toast"></div>
+<nav id="nav"></nav>
+<script>
+const K='agenda_v1',$=s=>document.querySelector(s);
+const DC=['Travail / Alternance','Études / Formation','Thèse professionnelle','Anglais','Sport / Bien-être','Finances / Budget','Vie personnelle','Administratif','Objectifs personnels'];
+const DH=['Apprendre l’anglais','Lire','Faire du sport','Boire suffisamment d’eau','Prendre du temps pour moi','Organiser ma journée','Faire le bilan de ma journée'];
+const MSG=['Chaque petit pas compte, avance à ton rythme ✨','Tu es plus proche de ton objectif qu’hier 🌸','Une tâche à la fois, et tout se met en place 💪','Ta constance construit ton succès 🌷','Fais-toi confiance, tu en es capable 🤍','Aujourd’hui est une belle page à écrire 📖','Prends soin de toi, c’est aussi productif 🌿'];
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(x){}
+S=S||{tasks:[],goals:[],cats:[...DC],habits:DH.map(n=>({n,d:{}})),dark:0};
+let tab='home',wo=0;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(x){toast('Stockage indisponible')}};
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+const addD=(d,n)=>{const r=new Date(d);r.setDate(r.getDate()+n);return r};
+const mon=d=>{const r=new Date(d);r.setHours(0,0,0,0);return addD(r,-((r.getDay()+6)%7))};
+const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fd=(d,o)=>d.toLocaleDateString('fr-FR',o||{weekday:'long',day:'numeric',month:'long'});
+const today=()=>iso(new Date());
+const wk=o=>{const s=addD(mon(new Date()),o*7);return[iso(s),iso(addD(s,6))]};
+const inW=o=>{const[a,b]=wk(o);return S.tasks.filter(t=>t.date>=a&&t.date<=b)};
+const pct=l=>{const a=l.filter(t=>t.s!=='canceled');return a.length?Math.round(a.filter(t=>t.s==='done').length/a.length*100):0};
+const cnt=l=>[l.filter(t=>t.s!=='canceled').length,l.filter(t=>t.s==='done').length];
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)};
+const ring=p=>`<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--rose)" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--bd)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${p*2.513} 251.3" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle" font-size="22" fill="currentColor">${p}%</text></svg>`;
+const bar=(l,p)=>`<div class="row sp"><small>${l}</small><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div>`;
+const row=(t,sd)=>`<div class="tk ${t.s}"><input type="checkbox" ${t.s==='done'?'checked':''} onchange="tog('${t.id}')"><div onclick="openTask('${t.id}')"><b>${e(t.t)}</b><br><small>${sd?fd(pd(t.date),{weekday:'short',day:'numeric',month:'short'})+' · ':''}${e(t.time)} ${e(t.c)}</small></div>${t.p!=='normale'?`<span class="pr ${t.p}">${t.p}</span>`:''}</div>`;
+function tog(id){const t=S.tasks.find(x=>x.id===id);t.s=t.s==='done'?'todo':'done';save();render();if(t.s==='done'&&t.date===today()){const l=S.tasks.filter(x=>x.date===today());if(pct(l)===100)toast('Journée 100 % accomplie, bravo ! 🎉')}}
+function modal(h){const m=$('#m');m.innerHTML='<div class="sh">'+h+'</div>';m.hidden=false}
+const close=()=>$('#m').hidden=true;
+$('#m').onclick=ev=>{if(ev.target.id==='m')close()};
+function openTask(id,date){const t=id?S.tasks.find(x=>x.id===id):{t:'',d:'',date:date||today(),time:'',p:'normale',c:S.cats[0],s:'todo'};
+const o=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${e(x)}</option>`).join('');
+modal(`<h2>${id?'Modifier':'Nouvelle'} tâche</h2><label>Titre</label><input id="ft" value="${e(t.t)}"><label>Description</label><textarea id="fd" rows="2">${e(t.d)}</textarea>
+<div class="grid"><div><label>Date (pour déplacer la tâche)</label><input id="fdate" type="date" value="${t.date}"></div><div><label>Heure</label><input id="ftime" type="time" value="${t.time}"></div></div>
+<div class="grid"><div><label>Priorité</label><select id="fp">${o(['urgente','importante','normale'],t.p)}</select></div><div><label>Statut</label><select id="fs"><option value="todo" ${t.s==='todo'?'selected':''}>À faire</option><option value="done" ${t.s==='done'?'selected':''}>Terminée</option><option value="canceled" ${t.s==='canceled'?'selected':''}>Annulée</option></select></div></div>
+<label>Catégorie</label><div class="row"><select id="fc" style="margin:4px 0 10px">${o(S.cats,t.c)}</select><button class="ib" onclick="newCat()">+</button></div>
+<div class="row sp"><button class="btn" onclick="saveTask('${id||''}')">Enregistrer</button>${id?`<button class="btn g" onclick="shift('${id}')">Demain ➜</button><button class="btn g" onclick="delTask('${id}')">Supprimer</button>`:''}</div>`)}
+function newCat(){const n=(prompt('Nom de la nouvelle catégorie')||'').trim();if(!n)return;if(!S.cats.includes(n))S.cats.push(n);save();const s=$('#fc');if(![...s.options].some(x=>x.value===n))s.add(new Option(n,n));s.value=n}
+function saveTask(id){const v=k=>$('#f'+k).value;if(!v('t').trim())return toast('Donne un titre à ta tâche');
+const o={t:v('t').trim(),d:v('d'),date:v('date')||today(),time:v('time'),p:v('p'),c:v('c'),s:v('s')};
+if(id)Object.assign(S.tasks.find(t=>t.id===id),o);else S.tasks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),...o});save();close();render()}
+function shift(id){const t=S.tasks.find(x=>x.id===id);t.date=iso(addD(pd(t.date),1));save();close();render();toast('Tâche déplacée au '+fd(pd(t.date)))}
+function delTask(id){if(confirm('Supprimer cette tâche ?')){S.tasks=S.tasks.filter(t=>t.id!==id);save();close();render()}}
+function home(){const td=S.tasks.filter(t=>t.date===today()),[n,d]=cnt(td),t0=today();
+const pri=S.tasks.filter(t=>t.s==='todo'&&t.date<=t0&&t.p!=='normale').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+const nx=S.tasks.filter(t=>t.s==='todo'&&(t.date>t0||(t.date===t0&&t.time))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
+const doy=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5);
+return`<h1>Bonjour 🌸</h1><div class="mu" style="text-transform:capitalize">${fd(new Date(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+<div class="card" style="background:var(--rose)"><i>${MSG[doy%7]}</i></div>
+<div class="card row sp">${ring(pct(td))}<div style="flex:1"><div><b style="font-size:28px">${n}</b> <small>prévues aujourd’hui</small></div><div><b style="font-size:28px">${d}</b> <small>terminées</small></div></div></div>
+<div class="card">${bar('Semaine',pct(inW(0)))}<div style="height:10px"></div>${bar('Mois',pct(S.tasks.filter(t=>t.date.slice(0,7)===t0.slice(0,7))))}</div>
+<h2>Tâches prioritaires</h2><div class="card">${pri.map(t=>row(t,1)).join('')||'<small>Rien d’urgent 🎉</small>'}</div>
+<h2>Prochains événements</h2><div class="card">${nx.map(t=>row(t,1)).join('')||'<small>Aucune tâche à venir</small>'}</div>
+<button class="btn" onclick="openTask()">+ Nouvelle tâche</button>`}
+function navW(){const[a,b]=wk(wo);return`<div class="row sp"><button class="ib" onclick="wo--;render()">‹</button><div style="text-align:center"><b>Semaine du ${fd(pd(a),{day:'numeric',month:'short'})} au ${fd(pd(b),{day:'numeric',month:'short'})}</b>${wo?`<br><small onclick="wo=0;render()" style="text-decoration:underline">Revenir à cette semaine</small>`:''}</div><button class="ib" onclick="wo++;render()">›</button></div>`}
+function week(){const s=pd(wk(wo)[0]);let h='<h1>Ma semaine</h1>'+navW()+`<div class="card">${bar('Réalisation',pct(inW(wo)))}</div>`;
+for(let i=0;i<7;i++){const ds=iso(addD(s,i)),l=S.tasks.filter(t=>t.date===ds).sort((a,b)=>a.time.localeCompare(b.time));
+h+=`<div class="card" ${ds===today()?'style="outline:2px solid var(--bd)"':''}><div class="row sp"><b style="text-transform:capitalize">${fd(addD(s,i),{weekday:'long',day:'numeric',month:'short'})}</b><button class="ib" onclick="openTask('','${ds}')">+</button></div>${l.map(t=>row(t)).join('')||'<small>Aucune tâche</small>'}</div>`}return h}
+const GT=['Semaine','Mois','Année'];
+function goals(){return'<h1>Mes objectifs</h1>'+GT.map(g=>{const l=S.goals.filter(x=>x.type===g);return`<h2>Objectifs ${g==='Année'?'de l’année':g==='Mois'?'du mois':'de la semaine'}</h2><div class="card">${l.map(x=>`<div class="tk" style="display:block"><div class="row sp"><b>${x.pr>=100?'✅ ':''}${e(x.t)}</b><button class="ib" onclick="delGoal('${x.id}')" style="width:28px;height:28px;font-size:14px">✕</button></div><small>${x.due?'Avant le '+fd(pd(x.due),{day:'numeric',month:'long',year:'numeric'}):'Sans date limite'} · ${x.pr}%</small><input type="range" min="0" max="100" step="5" value="${x.pr}" style="width:100%;accent-color:var(--bd)" onchange="setG('${x.id}',this.value)"></div>`).join('')||'<small>Aucun objectif</small>'}</div>`}).join('')+`<button class="btn" onclick="newGoal()">+ Nouvel objectif</button>`}
+function newGoal(){modal(`<h2>Nouvel objectif</h2><label>Objectif</label><input id="gt"><label>Type</label><select id="gy">${GT.map(g=>`<option>${g}</option>`).join('')}</select><label>Date limite</label><input id="gd" type="date"><button class="btn" onclick="addG()">Ajouter</button>`)}
+function addG(){const t=$('#gt').value.trim();if(!t)return toast('Écris ton objectif');S.goals.push({id:Date.now().toString(36),t,type:$('#gy').value,due:$('#gd').value,pr:0});save();close();render()}
+function setG(id,v){const g=S.goals.find(x=>x.id===id);g.pr=+v;save();render();if(g.pr>=100)toast('Objectif atteint, tu peux être fière de toi ! 🎉')}
+function delGoal(id){if(confirm('Supprimer cet objectif ?')){S.goals=S.goals.filter(x=>x.id!==id);save();render()}}
+const hv=(h,ds)=>!!h.d[ds];
+function streak(h){let d=new Date(),n=0;if(!hv(h,iso(d)))d=addD(d,-1);while(hv(h,iso(d))){n++;d=addD(d,-1)}return n}
+function habits(){const days=[...Array(7)].map((_,i)=>addD(new Date(),i-6));
+return'<h1>Mes habitudes</h1><div class="card">'+S.habits.map((h,i)=>`<div class="tk" style="display:block"><div class="row sp"><b>${e(h.n)}</b><span>🔥 ${streak(h)} j</span></div><div class="dots" style="margin-top:6px">${days.map(d=>`<button class="${hv(h,iso(d))?'y':''}" onclick="th(${i},'${iso(d)}')" title="${iso(d)}">${fd(d,{weekday:'narrow'})}</button>`).join('')}<button class="ib" style="width:28px;height:28px;font-size:13px;margin-left:auto" onclick="delH(${i})">✕</button></div></div>`).join('')+'</div><button class="btn" onclick="newH()">+ Nouvelle habitude</button>'}
+function th(i,d){const h=S.habits[i];h.d[d]?delete h.d[d]:h.d[d]=1;save();render()}
+function newH(){const n=(prompt('Nom de l’habitude')||'').trim();if(n){S.habits.push({n,d:{}});save();render()}}
+function delH(i){if(confirm('Supprimer cette habitude et son historique ?')){S.habits.splice(i,1);save();render()}}
+function bilan(){const l=inW(wo),[n,d]=cnt(l),[a,b]=wk(wo),nd=l.filter(t=>t.s==='todo');
+const cs=S.cats.map(c=>{const x=l.filter(t=>t.c===c);return{c,n:cnt(x)[0],d:cnt(x)[1],p:pct(x)}}).filter(x=>x.n).sort((x,y)=>y.d-x.d||y.p-x.p);
+const gl=S.goals.filter(g=>g.pr>=100&&g.due>=a&&g.due<=b),urg=nd.filter(t=>t.p==='urgente').length,tips=[];
+if(!n)tips.push('Planifie tes tâches dès dimanche soir pour la semaine suivante.');else{if(d/n>=.8)tips.push('Excellent rythme, continue ainsi !');else tips.push('Prévois un peu moins de tâches par jour ou découpe les plus grosses.');
+if(urg)tips.push(urg+' tâche(s) urgente(s) non terminée(s) : à traiter en premier lundi.');const w=cs.slice().sort((x,y)=>x.p-y.p)[0];if(w&&w.p<60)tips.push('Catégorie à renforcer : '+w.c+' ('+w.p+' %).')}
+const hb=S.habits.map(h=>{let k=0;for(let i=0;i<7;i++)if(hv(h,iso(addD(pd(a),i))))k++;return k});
+return'<h1>Bilan hebdomadaire</h1>'+navW()+`<div class="card row sp">${ring(pct(l))}<div style="flex:1"><div><b>${n}</b> <small>tâches prévues</small></div><div><b>${d}</b> <small>accomplies</small></div><div><b>${nd.length}</b> <small>non terminées</small></div></div></div>
+<h2>Non terminées</h2><div class="card">${nd.map(t=>row(t,1)).join('')||'<small>Tout est terminé 🎉</small>'}${nd.length?'<button class="btn g" onclick="carry()">Reporter à la semaine suivante</button>':''}</div>
+<h2>Catégories les plus productives</h2><div class="card">${cs.map(x=>bar(e(x.c)+' ('+x.d+'/'+x.n+')',x.p)).join('<div style="height:8px"></div>')||'<small>Pas de données</small>'}</div>
+<h2>Objectifs atteints</h2><div class="card">${gl.map(g=>'✅ '+e(g.t)).join('<br>')||'<small>Aucun objectif échu cette semaine</small>'}</div>
+<h2>Habitudes (jours validés / 7)</h2><div class="card">${S.habits.map((h,i)=>bar(e(h.n),Math.round(hb[i]/7*100))).join('<div style="height:8px"></div>')}</div>
+<h2>Points à améliorer</h2><div class="card">${tips.map(t=>'• '+e(t)).join('<br>')}</div>`}
+function carry(){inW(wo).filter(t=>t.s==='todo').forEach(t=>t.date=iso(addD(pd(t.date),7)));save();render();toast('Tâches reportées')}
+function settings(){modal(`<h2>Réglages & sauvegarde</h2><div class="row sp"><span>Mode sombre</span><input type="checkbox" ${S.dark?'checked':''} onchange="S.dark=this.checked?1:0;save();dk()"></div><p class="mu">Exporte une sauvegarde régulièrement (et avant de changer de téléphone), puis importe-la sur le nouvel appareil.</p><button class="btn" onclick="exp()">Exporter ma sauvegarde</button><p></p><label>Importer une sauvegarde (.json)</label><input type="file" accept=".json,application/json" onchange="imp(this.files[0])">`)}
+async function exp(){const j=JSON.stringify(S),f=new File([j],'agenda-sauvegarde-'+today()+'.json',{type:'application/json'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(x){if(x.name==='AbortError')return}
+const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tasks))throw 0;if(!confirm('Remplacer les données actuelles par cette sauvegarde ?'))return;S=d;save();dk();close();render();toast('Sauvegarde importée ✅')}catch(x){toast('Fichier invalide')}};r.readAsText(f)}
+const dk=()=>document.documentElement.classList.toggle('dk',!!S.dark);
+const TB=[['home','🏠','Accueil'],['week','📅','Semaine'],['goals','🎯','Objectifs'],['habits','✅','Habitudes'],['bilan','📊','Bilan']];
+function render(){const V={home,week,goals,habits,bilan};$('#app').innerHTML=(tab==='home'?'<div style="text-align:right"><button class="ib" onclick="settings()">⚙︎</button></div>':'')+V[tab]();
+$('#nav').innerHTML=TB.map(([k,i,l])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)"><span>${i}</span>${l}</button>`).join('')}
+dk();render();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
